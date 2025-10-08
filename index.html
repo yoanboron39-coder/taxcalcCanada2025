@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>2025 Canada Payroll Calculator</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 2em; background: #f9f9f9; }
+        .calculator { background: #fff; padding: 2em; border-radius: 8px; width: 350px; box-shadow: 0 2px 8px #ccc;}
+        label { display: block; margin-top: 1em; }
+        input, select { width: 100%; padding: 0.5em; margin-top: 0.2em; border-radius: 4px; border: 1px solid #aaa;}
+        .result { margin-top: 2em; }
+    </style>
+</head>
+<body>
+    <form class="calculator" id="payrollForm" oninput="calculate()">
+        <h2>2025 Payroll Calculator</h2>
+        <label>Employee Name <input type="text" id="name" /></label>
+        <label>Gross Pay ($) <input type="number" step="0.01" id="gross" required /></label>
+        <label>
+            Pay Period
+            <select id="payPeriod">
+                <option value="annual">Annual</option>
+                <option value="monthly">Monthly</option>
+                <option value="biweekly">Bi-Weekly</option>
+                <option value="weekly">Weekly</option>
+            </select>
+        </label>
+        <div class="result" id="results"></div>
+    </form>
+    <script>
+        function calculate() {
+            let gross = parseFloat(document.getElementById('gross').value) || 0;
+            let period = document.getElementById('payPeriod').value;
+
+            // Normalize gross to annual
+            let annualGross = gross;
+            if (period === "monthly")  annualGross *= 12;
+            if (period === "biweekly") annualGross *= 26;
+            if (period === "weekly")   annualGross *= 52;
+
+            // Federal Tax (2025 brackets)
+            let taxable = annualGross;
+            let federalTax = 0;
+            if (taxable > 253414) { federalTax += (taxable - 253414) * 0.33; taxable = 253414; }
+            if (taxable > 177882) { federalTax += (taxable - 177882) * 0.29; taxable = 177882; }
+            if (taxable > 114750) { federalTax += (taxable - 114750) * 0.26; taxable = 114750; }
+            if (taxable > 57375)  { federalTax += (taxable - 57375)  * 0.205; taxable = 57375; }
+            federalTax += taxable * 0.15;
+
+            // CPP
+            let cpp = 0;
+            let pensionable = Math.max(0, annualGross - 3500);
+            if (annualGross > 71300) {
+                cpp = ((71300 - 3500) * 0.0595) + ((Math.min(annualGross, 81200) - 71300) * 0.04);
+            } else if (annualGross > 3500) {
+                cpp = pensionable * 0.0595;
+            }
+            if (cpp > 4034.10) cpp = 4034.10;
+
+            // EI
+            let ei = 0;
+            if (annualGross > 65700) {
+                ei = 65700 * 0.0164;
+            } else {
+                ei = annualGross * 0.0164;
+            }
+            if (ei > 1077.48) ei = 1077.48;
+
+            // Net pay (annual, will show per period also)
+            let netAnnual = annualGross - federalTax - cpp - ei;
+            let divisor = period === "annual" ? 1 : period === "monthly" ? 12 : period === "biweekly" ? 26 : 52;
+
+            document.getElementById('results').innerHTML = `
+                <p>Federal Tax: $${(federalTax/divisor).toFixed(2)} per period</p>
+                <p>CPP: $${(cpp/divisor).toFixed(2)} per period</p>
+                <p>EI: $${(ei/divisor).toFixed(2)} per period</p>
+                <p><b>Net Pay: $${(netAnnual/divisor).toFixed(2)} per period</b></p>
+            `;
+        }
+        window.onload = calculate;
+    </script>
+</body>
+</html>
