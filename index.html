@@ -1,83 +1,173 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <title>2025 Canada Payroll Calculator</title>
-    <style>
-        body { font-family: Arial, sans-serif; margin: 2em; background: #f9f9f9; }
-        .calculator { background: #fff; padding: 2em; border-radius: 8px; width: 350px; box-shadow: 0 2px 8px #ccc;}
-        label { display: block; margin-top: 1em; }
-        input, select { width: 100%; padding: 0.5em; margin-top: 0.2em; border-radius: 4px; border: 1px solid #aaa;}
-        .result { margin-top: 2em; }
-    </style>
+  <meta charset="UTF-8" />
+  <title>2025 Canada Payroll Calculator (with Breakdown)</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f2f2f2;
+      padding: 2em;
+    }
+    .calculator {
+      background: #fff;
+      padding: 2em;
+      border-radius: 8px;
+      width: 600px;
+      max-width: 100%;
+      box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+    }
+    label {
+      display: block;
+      margin-top: 1em;
+    }
+    input, select {
+      width: 100%;
+      padding: 0.5em;
+      margin-top: 0.2em;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+    }
+    .result {
+      margin-top: 2em;
+      font-size: 0.95em;
+      line-height: 1.6;
+    }
+    .result b {
+      font-size: 1.1em;
+    }
+    .breakdown {
+      background: #f9f9f9;
+      border-left: 4px solid #007ACC;
+      padding: 0.5em 1em;
+      margin: 1em 0;
+      font-size: 0.9em;
+    }
+    hr {
+      margin: 1.5em 0;
+    }
+  </style>
 </head>
 <body>
-    <form class="calculator" id="payrollForm" oninput="calculate()">
-        <h2>2025 Payroll Calculator</h2>
-        <label>Employee Name <input type="text" id="name" /></label>
-        <label>Gross Pay ($) <input type="number" step="0.01" id="gross" required /></label>
-        <label>
-            Pay Period
-            <select id="payPeriod">
-                <option value="annual">Annual</option>
-                <option value="monthly">Monthly</option>
-                <option value="biweekly">Bi-Weekly</option>
-                <option value="weekly">Weekly</option>
-            </select>
-        </label>
-        <div class="result" id="results"></div>
-    </form>
-    <script>
-        function calculate() {
-            let gross = parseFloat(document.getElementById('gross').value) || 0;
-            let period = document.getElementById('payPeriod').value;
+  <form class="calculator" id="payrollForm" oninput="calculate()">
+    <h2>🇨🇦 2025 Canada Payroll Calculator</h2>
+    <label>Employee Name <input type="text" id="name" /></label>
+    <label>Gross Pay ($) <input type="number" step="0.01" id="gross" required /></label>
+    <label>
+      Pay Period
+      <select id="payPeriod">
+        <option value="annual">Annual</option>
+        <option value="monthly">Monthly</option>
+        <option value="biweekly">Bi-Weekly</option>
+        <option value="weekly">Weekly</option>
+      </select>
+    </label>
+    <div class="result" id="results"></div>
+  </form>
 
-            // Normalize gross to annual
-            let annualGross = gross;
-            if (period === "monthly")  annualGross *= 12;
-            if (period === "biweekly") annualGross *= 26;
-            if (period === "weekly")   annualGross *= 52;
+  <script>
+    function calculate() {
+      const grossInput = parseFloat(document.getElementById("gross").value) || 0;
+      const period = document.getElementById("payPeriod").value;
 
-            // Federal Tax (2025 brackets)
-            let taxable = annualGross;
-            let federalTax = 0;
-            if (taxable > 253414) { federalTax += (taxable - 253414) * 0.33; taxable = 253414; }
-            if (taxable > 177882) { federalTax += (taxable - 177882) * 0.29; taxable = 177882; }
-            if (taxable > 114750) { federalTax += (taxable - 114750) * 0.26; taxable = 114750; }
-            if (taxable > 57375)  { federalTax += (taxable - 57375)  * 0.205; taxable = 57375; }
-            federalTax += taxable * 0.15;
+      // Convert input gross to annual
+      const periods = { annual: 1, monthly: 12, biweekly: 26, weekly: 52 };
+      const divisor = periods[period];
+      const annualGross = grossInput * divisor;
 
-            // CPP
-            let cpp = 0;
-            let pensionable = Math.max(0, annualGross - 3500);
-            if (annualGross > 71300) {
-                cpp = ((71300 - 3500) * 0.0595) + ((Math.min(annualGross, 81200) - 71300) * 0.04);
-            } else if (annualGross > 3500) {
-                cpp = pensionable * 0.0595;
-            }
-            if (cpp > 4034.10) cpp = 4034.10;
+      // --- Federal Tax Breakdown ---
+      let federalTax = 0;
+      let taxable = annualGross;
+      let fedBreakdown = "";
+      const brackets = [
+        { limit: 57375, rate: 0.15 },
+        { limit: 114750, rate: 0.205 },
+        { limit: 177882, rate: 0.26 },
+        { limit: 253414, rate: 0.29 },
+        { limit: Infinity, rate: 0.33 }
+      ];
+      let prevLimit = 0;
 
-            // EI
-            let ei = 0;
-            if (annualGross > 65700) {
-                ei = 65700 * 0.0164;
-            } else {
-                ei = annualGross * 0.0164;
-            }
-            if (ei > 1077.48) ei = 1077.48;
-
-            // Net pay (annual, will show per period also)
-            let netAnnual = annualGross - federalTax - cpp - ei;
-            let divisor = period === "annual" ? 1 : period === "monthly" ? 12 : period === "biweekly" ? 26 : 52;
-
-            document.getElementById('results').innerHTML = `
-                <p>Federal Tax: $${(federalTax/divisor).toFixed(2)} per period</p>
-                <p>CPP: $${(cpp/divisor).toFixed(2)} per period</p>
-                <p>EI: $${(ei/divisor).toFixed(2)} per period</p>
-                <p><b>Net Pay: $${(netAnnual/divisor).toFixed(2)} per period</b></p>
-            `;
+      for (const bracket of brackets) {
+        if (taxable > bracket.limit) {
+          const amount = (bracket.limit - prevLimit);
+          const tax = amount * bracket.rate;
+          federalTax += tax;
+          fedBreakdown += `<p>$${amount.toFixed(2)} × ${(bracket.rate * 100).toFixed(1)}% = $${tax.toFixed(2)}</p>`;
+          prevLimit = bracket.limit;
+        } else {
+          const amount = (taxable - prevLimit);
+          const tax = amount * bracket.rate;
+          federalTax += tax;
+          fedBreakdown += `<p>$${amount.toFixed(2)} × ${(bracket.rate * 100).toFixed(1)}% = $${tax.toFixed(2)}</p>`;
+          break;
         }
-        window.onload = calculate;
-    </script>
+      }
+
+      // --- CPP Breakdown ---
+      const cppBasicExemption = 3500;
+      const cppMaxEarnings = 71200;
+      const cppEnhancementMax = 81200;
+      const cppRateBase = 0.0595;
+      const cppRateEnhanced = 0.04;
+      const cppMaxEmployee = 4034.10;
+
+      const basePensionable = Math.max(0, Math.min(annualGross, cppMaxEarnings) - cppBasicExemption);
+      const enhancedPensionable = Math.max(0, Math.min(annualGross, cppEnhancementMax) - cppMaxEarnings);
+
+      let cppEmployee = (basePensionable * cppRateBase) + (enhancedPensionable * cppRateEnhanced);
+      let cppEmployer = cppEmployee;
+
+      cppEmployee = Math.min(cppEmployee, cppMaxEmployee);
+      cppEmployer = Math.min(cppEmployer, cppMaxEmployee);
+
+      const cppBreakdown = `
+        <p>Base: ($${basePensionable.toFixed(2)} × 5.95%) = $${(basePensionable * cppRateBase).toFixed(2)}</p>
+        <p>Enhanced: ($${enhancedPensionable.toFixed(2)} × 4.00%) = $${(enhancedPensionable * cppRateEnhanced).toFixed(2)}</p>
+        <p>→ Capped at max $${cppMaxEmployee.toFixed(2)}</p>
+      `;
+
+      // --- EI Breakdown ---
+      const eiRate = 0.0166;
+      const eiMaxEarnings = 65700;
+      const eiMaxEmployee = 1077.48;
+
+      let eiEmployee = Math.min(annualGross, eiMaxEarnings) * eiRate;
+      eiEmployee = Math.min(eiEmployee, eiMaxEmployee);
+      const eiEmployer = eiEmployee * 1.4;
+
+      const eiBreakdown = `
+        <p>Insurable Earnings: $${Math.min(annualGross, eiMaxEarnings).toFixed(2)}</p>
+        <p>Employee Rate: 1.66% → $${eiEmployee.toFixed(2)}</p>
+        <p>Employer Rate: 1.4 × Employee = $${eiEmployer.toFixed(2)}</p>
+      `;
+
+      // --- Net Pay ---
+      const totalDeductions = federalTax + cppEmployee + eiEmployee;
+      const netAnnual = annualGross - totalDeductions;
+
+      // --- Output ---
+      document.getElementById("results").innerHTML = `
+        <p><b>Per ${period.charAt(0).toUpperCase() + period.slice(1)} Pay</b></p>
+        <p>💰 <strong>Gross Pay:</strong> $${(annualGross / divisor).toFixed(2)}</p>
+        
+        <p>🧾 <strong>Federal Tax:</strong> $${(federalTax / divisor).toFixed(2)}</p>
+        <div class="breakdown">${fedBreakdown}</div>
+
+        <p>📊 <strong>CPP (Employee):</strong> $${(cppEmployee / divisor).toFixed(2)}</p>
+        <p>📊 <strong>CPP (Employer):</strong> $${(cppEmployer / divisor).toFixed(2)}</p>
+        <div class="breakdown">${cppBreakdown}</div>
+
+        <p>📎 <strong>EI (Employee):</strong> $${(eiEmployee / divisor).toFixed(2)}</p>
+        <p>📎 <strong>EI (Employer):</strong> $${(eiEmployer / divisor).toFixed(2)}</p>
+        <div class="breakdown">${eiBreakdown}</div>
+
+        <hr />
+        <p>💸 <b>Net Pay:</b> $${(netAnnual / divisor).toFixed(2)}</p>
+      `;
+    }
+
+    window.onload = calculate;
+  </script>
 </body>
 </html>
